@@ -76,10 +76,26 @@ function seedIfEmpty(forceReset = false) {
     ["s4", "Showroom 4", "s4", 4],
   ];
   const items = [
-    ["jewellery-box", "Jewellery Box", 0, 1],
-    ["pouch", "Pouch", 0, 1],
+    ["sahil-set-box", "Sahil Set Box", 0, 1],
+    ["payal-box", "Payal Box", 0, 1],
+    ["necklace-box", "Necklace Box", 0, 1],
+    ["chokar-box", "Chokar Box", 0, 1],
+    ["chain-bracelet-box", "Chain / Bracelet Box", 0, 1],
+    ["chain-purse", "Chain Purse", 0, 1],
+    ["handle-bag-large", "Handle Bag (Large)", 0, 1],
+    ["handle-bag-medium", "Handle Bag (Medium)", 0, 1],
+    ["ring-box-plastic", "Ring Box Plastic", 0, 1],
+    ["tops-box", "Tops Box", 0, 1],
+    ["ring-box-velvet", "Ring Box Velvet", 0, 1],
+    ["red-velvet-box-large", "Red Velvet Box (Large)", 0, 1],
+    ["red-velvet-box-medium", "Red Velvet Box (Medium)", 0, 1],
+    ["red-velvet-box-small", "Red Velvet Box (Small)", 0, 1],
+    ["murti-packing-box-large", "Murti Packing Box (Large)", 0, 1],
+    ["murti-packing-box-medium", "Murti Packing Box (Medium)", 0, 1],
+    ["murti-packing-box-small", "Murti Packing Box (Small)", 0, 1],
+    ["glassware-box", "Glassware Box", 0, 1],
     ["carry-bag", "Carry Bag", 0, 1],
-    ["silver-box", "Silver Box", 0, 1],
+    ["chunri-box", "Chunri Box", 0, 1],
   ];
 
   db.exec("BEGIN IMMEDIATE");

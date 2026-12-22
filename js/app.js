@@ -6,7 +6,7 @@
     to share live stock across all phones.
 */
 
-const STORAGE_KEY = "dpSilverStockV2";
+const STORAGE_KEY = "dpSilverStockV3";
 const CFG = (typeof window !== "undefined" && window.APP_CONFIG) || {};
 const SUPABASE_URL = (CFG.SUPABASE_URL || "").trim().replace(/\/+$/, "");
 const SUPABASE_KEY = (CFG.SUPABASE_ANON_KEY || "").trim();
@@ -24,13 +24,31 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
+const DEFAULT_ITEMS = [
+  { id: "sahil-set-box", name: "Sahil Set Box" },
+  { id: "payal-box", name: "Payal Box" },
+  { id: "necklace-box", name: "Necklace Box" },
+  { id: "chokar-box", name: "Chokar Box" },
+  { id: "chain-bracelet-box", name: "Chain / Bracelet Box" },
+  { id: "chain-purse", name: "Chain Purse" },
+  { id: "handle-bag-large", name: "Handle Bag (Large)" },
+  { id: "handle-bag-medium", name: "Handle Bag (Medium)" },
+  { id: "ring-box-plastic", name: "Ring Box Plastic" },
+  { id: "tops-box", name: "Tops Box" },
+  { id: "ring-box-velvet", name: "Ring Box Velvet" },
+  { id: "red-velvet-box-large", name: "Red Velvet Box (Large)" },
+  { id: "red-velvet-box-medium", name: "Red Velvet Box (Medium)" },
+  { id: "red-velvet-box-small", name: "Red Velvet Box (Small)" },
+  { id: "murti-packing-box-large", name: "Murti Packing Box (Large)" },
+  { id: "murti-packing-box-medium", name: "Murti Packing Box (Medium)" },
+  { id: "murti-packing-box-small", name: "Murti Packing Box (Small)" },
+  { id: "glassware-box", name: "Glassware Box" },
+  { id: "carry-bag", name: "Carry Bag" },
+  { id: "chunri-box", name: "Chunri Box" },
+];
+
 function seedData() {
-  const items = [
-    { id: "jewellery-box", name: "Jewellery Box", minimum: 0, active: true },
-    { id: "pouch", name: "Pouch", minimum: 0, active: true },
-    { id: "carry-bag", name: "Carry Bag", minimum: 0, active: true },
-    { id: "silver-box", name: "Silver Box", minimum: 0, active: true },
-  ];
+  const items = DEFAULT_ITEMS.map((it) => ({ ...it, minimum: 0, active: true }));
   const stock = {};
   for (const loc of LOCATIONS) {
     stock[loc.id] = {};
