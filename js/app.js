@@ -64,6 +64,7 @@ function loadLocal() {
 let db = isCloud ? { items: [], stock: {}, transactions: [], transfers: [] } : loadLocal();
 let view = "dashboard";
 let selectedLocation = "s1";
+let selectedItem = "";
 let historyFilters = { locationId: "", itemId: "", type: "", fromDate: "", toDate: "" };
 let loadingCloud = false;
 
@@ -274,12 +275,18 @@ function renderDashboard() {
     return;
   }
 
-  const cards = LOCATIONS.map((loc) => `
+  const cards = LOCATIONS.map((loc) => {
+    const lowCount = activeItems().filter((i) => stockOf(loc.id, i.id) <= i.minimum).length;
+    const pill = lowCount > 0
+      ? `<span class="pill pill-low">${lowCount} low</span>`
+      : `<span class="pill pill-ok">All OK</span>`;
+    return `
     <button class="card ${loc.cls}" data-showroom="${loc.id}">
-      <div class="name">${esc(loc.name)}</div>
+      <div class="card-top"><span class="name">${esc(loc.name)}</span>${pill}</div>
       <div class="total">${totalOf(loc.id)}</div>
-      <div class="sub">total pcs &middot; tap for item-wise stock</div>
-    </button>`).join("");
+      <div class="sub">total pcs &middot; tap for details</div>
+    </button>`;
+  }).join("");
 
   const low = [];
   for (const loc of LOCATIONS) {
@@ -289,8 +296,11 @@ function renderDashboard() {
     }
   }
   const lowHtml = low.length
-    ? `<ul class="clean">${low.map((r) =>
-        `<li>${esc(r.item.name)}, ${esc(r.loc.name)}: only ${r.qty} left</li>`).join("")}</ul>`
+    ? `<ul class="clean">${low.map((r) => `
+        <li class="row">
+          <span>${esc(r.item.name)}, ${esc(r.loc.name)}: only ${r.qty} left</span>
+          <button class="small-btn" type="button" data-quick-add="${r.loc.id}" data-quick-item="${r.item.id}">Add +</button>
+        </li>`).join("")}</ul>`
     : `<p class="muted">No low stock. All items are above minimum.</p>`;
 
   const pending = db.transfers.filter((t) => t.status === "SENT");
@@ -313,9 +323,9 @@ function renderDashboard() {
     <h2>Dashboard</h2>
     <div class="grid">${cards}</div>
     <div class="actions">
-      <button class="btn btn-primary" data-nav="add">Stock Add</button>
-      <button class="btn btn-soft" data-nav="reduce">Stock Reduce</button>
-      <button class="btn btn-soft" data-nav="transfer">Transfer</button>
+      <button class="btn btn-primary" data-nav="add">+ Add</button>
+      <button class="btn btn-soft" data-nav="reduce">&minus; Reduce</button>
+      <button class="btn btn-soft" data-nav="transfer">&harr; Transfer</button>
     </div>
     <h3>Low Stock Alert</h3>
     <section class="panel alert">${lowHtml}</section>
@@ -351,14 +361,31 @@ function renderAdd() {
         <label for="add-location">Showroom</label>
         <select id="add-location">${locationOptions(selectedLocation)}</select>
         <label for="add-item">Item</label>
-        <select id="add-item">${itemOptions()}</select>
+        <select id="add-item">${itemOptions(selectedItem)}</select>
+        <p class="muted" id="add-current"></p>
         <label for="add-qty">Quantity (pcs)</label>
-        <input id="add-qty" type="number" min="1" step="1" inputmode="numeric" required />
+        <input id="add-qty" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter quantity" required />
+        <div class="quick-chips">
+          <button type="button" class="chip-btn" data-qty-target="add-qty" data-qty="10">+10</button>
+          <button type="button" class="chip-btn" data-qty-target="add-qty" data-qty="25">+25</button>
+          <button type="button" class="chip-btn" data-qty-target="add-qty" data-qty="50">+50</button>
+          <button type="button" class="chip-btn" data-qty-target="add-qty" data-qty="100">+100</button>
+        </div>
         <label for="add-note">Note (optional, e.g. supplier / bill no.)</label>
-        <input id="add-note" type="text" />
-        <button class="btn btn-primary" type="submit">Save</button>
+        <input id="add-note" type="text" placeholder="e.g. Bill #104" />
+        <button class="btn btn-primary" type="submit">Save Stock</button>
       </form>
     </section>`;
+  selectedItem = "";
+  const updateCurrent = () => {
+    const locationId = document.getElementById("add-location").value;
+    const itemId = document.getElementById("add-item").value;
+    document.getElementById("add-current").textContent =
+      `Current stock: ${stockOf(locationId, itemId)} pcs`;
+  };
+  document.getElementById("add-location").addEventListener("change", updateCurrent);
+  document.getElementById("add-item").addEventListener("change", updateCurrent);
+  updateCurrent();
   document.getElementById("add-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector("button[type=submit]");
@@ -403,7 +430,13 @@ function renderReduce() {
         <select id="reduce-item">${itemOptions()}</select>
         <p class="muted" id="reduce-current"></p>
         <label for="reduce-qty">Quantity (pcs)</label>
-        <input id="reduce-qty" type="number" min="1" step="1" inputmode="numeric" required />
+        <input id="reduce-qty" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter quantity" required />
+        <div class="quick-chips">
+          <button type="button" class="chip-btn" data-qty-target="reduce-qty" data-qty="5">+5</button>
+          <button type="button" class="chip-btn" data-qty-target="reduce-qty" data-qty="10">+10</button>
+          <button type="button" class="chip-btn" data-qty-target="reduce-qty" data-qty="25">+25</button>
+          <button type="button" class="chip-btn" data-qty-target="reduce-qty" data-qty="50">+50</button>
+        </div>
         <label for="reduce-reason">Reason</label>
         <select id="reduce-reason">
           <option>Used</option><option>Damaged</option><option>Lost</option><option>Other</option>
@@ -620,9 +653,20 @@ function renderHistory() {
   const hasFilter = historyFilters.locationId || historyFilters.itemId ||
     historyFilters.type || historyFilters.fromDate || historyFilters.toDate;
 
+  const todayKey = istDateKey(new Date().toISOString());
+  const weekAgoKey = istDateKey(new Date(Date.now() - 6 * 86400000).toISOString());
+  const preset = !historyFilters.fromDate && !historyFilters.toDate ? "all"
+    : (historyFilters.fromDate === todayKey && historyFilters.toDate === todayKey ? "today"
+      : (historyFilters.fromDate === weekAgoKey && historyFilters.toDate === todayKey ? "week" : ""));
+
   app.innerHTML = `
     <h2>History</h2>
     <section class="panel">
+      <div class="quick-chips" style="margin-top:0; margin-bottom:10px;">
+        <button type="button" class="chip-btn ${preset === "all" ? "active" : ""}" data-date-preset="all">All</button>
+        <button type="button" class="chip-btn ${preset === "today" ? "active" : ""}" data-date-preset="today">Today</button>
+        <button type="button" class="chip-btn ${preset === "week" ? "active" : ""}" data-date-preset="week">Last 7 Days</button>
+      </div>
       <div class="filters">
         <select id="filter-location" aria-label="Filter by showroom">
           <option value="">All showrooms</option>${locationOptions(historyFilters.locationId)}
@@ -851,6 +895,35 @@ if (refreshBtn) {
 }
 
 document.addEventListener("click", async (e) => {
+  const quickAdd = e.target.closest("[data-quick-add]");
+  if (quickAdd) {
+    selectedLocation = quickAdd.dataset.quickAdd;
+    selectedItem = quickAdd.dataset.quickItem || "";
+    go("add");
+    return;
+  }
+  const qtyChip = e.target.closest("[data-qty-target]");
+  if (qtyChip) {
+    const input = document.getElementById(qtyChip.dataset.qtyTarget);
+    if (input) {
+      const cur = Number(input.value) || 0;
+      input.value = String(cur + Number(qtyChip.dataset.qty));
+    }
+    return;
+  }
+  const datePreset = e.target.closest("[data-date-preset]");
+  if (datePreset) {
+    const mode = datePreset.dataset.datePreset;
+    const todayKey = istDateKey(new Date().toISOString());
+    if (mode === "all") { historyFilters.fromDate = ""; historyFilters.toDate = ""; }
+    else if (mode === "today") { historyFilters.fromDate = todayKey; historyFilters.toDate = todayKey; }
+    else if (mode === "week") {
+      historyFilters.fromDate = istDateKey(new Date(Date.now() - 6 * 86400000).toISOString());
+      historyFilters.toDate = todayKey;
+    }
+    renderHistory();
+    return;
+  }
   const nav = e.target.closest("[data-nav]");
   if (nav) { go(nav.dataset.nav); return; }
   const card = e.target.closest("[data-showroom]");
