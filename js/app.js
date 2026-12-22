@@ -325,8 +325,23 @@ function renderDashboard() {
         </li>`).join("")}</ul>`
     : `<p class="muted">No pending transfers.</p>`;
 
+  const grandTotal = LOCATIONS.reduce((sum, l) => sum + totalOf(l.id), 0);
+  const totalAlerts = low.length;
+  const heroHtml = `
+    <div class="hero-summary">
+      <div>
+        <div class="hero-label">TOTAL PACKING STOCK</div>
+        <div class="hero-total">${grandTotal} <span style="font-size:14px;font-weight:600;">pcs</span></div>
+      </div>
+      <div class="hero-meta">
+        <div><strong>${activeItems().length}</strong> active items</div>
+        <div><strong>${totalAlerts}</strong> low stock alerts</div>
+      </div>
+    </div>`;
+
   app.innerHTML = `
     <h2>Dashboard</h2>
+    ${heroHtml}
     <div class="grid">${cards}</div>
     <div class="actions">
       <button class="btn btn-primary" data-nav="add">+ Add</button>
@@ -341,22 +356,32 @@ function renderDashboard() {
 
 function renderShowroom() {
   const loc = LOCATIONS.find((l) => l.id === selectedLocation) || LOCATIONS[0];
-  const rows = activeItems().map((item) => {
-    const qty = stockOf(loc.id, item.id);
-    const low = item.minimum > 0 && qty <= item.minimum;
-    return `<li class="row"><span>${esc(item.name)}<br>
-      <span class="muted">Minimum ${item.minimum} pcs</span></span>
-      <strong ${low ? 'style="color:var(--red)"' : ""}>${qty} pcs</strong></li>`;
-  }).join("");
+  const renderList = (query = "") => {
+    const q = query.trim().toLowerCase();
+    const filtered = activeItems().filter((i) => !q || i.name.toLowerCase().includes(q));
+    return filtered.length ? filtered.map((item) => {
+      const qty = stockOf(loc.id, item.id);
+      const low = item.minimum > 0 && qty <= item.minimum;
+      return `<li class="row"><span><strong>${esc(item.name)}</strong><br>
+        <span class="muted">${item.minimum > 0 ? `Minimum ${item.minimum} pcs` : "No minimum set"}</span></span>
+        <strong ${low ? 'style="color:var(--red)"' : ""}>${qty} pcs</strong></li>`;
+    }).join("") : `<li class="muted">No items match "${esc(query)}".</li>`;
+  };
   app.innerHTML = `
     <button class="small-btn" data-nav="dashboard">&larr; Back</button>
     <h2>${esc(loc.name)} — Item-wise Stock</h2>
-    <section class="panel"><ul class="clean">${rows}</ul></section>
+    <section class="panel">
+      <input type="search" id="showroom-search" class="search-box" placeholder="Search item (e.g. Ring, Box, Bag)..." />
+      <ul class="clean" id="showroom-list">${renderList("")}</ul>
+    </section>
     <div class="actions">
-      <button class="btn btn-primary" data-nav="add">Stock Add</button>
-      <button class="btn btn-soft" data-nav="reduce">Stock Reduce</button>
-      <button class="btn btn-soft" data-nav="transfer">Transfer</button>
+      <button class="btn btn-primary" data-nav="add">+ Add</button>
+      <button class="btn btn-soft" data-nav="reduce">&minus; Reduce</button>
+      <button class="btn btn-soft" data-nav="transfer">&harr; Transfer</button>
     </div>`;
+  document.getElementById("showroom-search").addEventListener("input", (e) => {
+    document.getElementById("showroom-list").innerHTML = renderList(e.target.value);
+  });
 }
 
 function renderAdd() {
@@ -647,14 +672,22 @@ function renderHistory() {
     }
     return true;
   });
-  const list = rows.length ? rows.map((t) => `
-    <li>
-      <div class="row"><strong>${esc(itemName(t.itemId))}</strong>
-      <span class="${t.quantity >= 0 ? "qty-plus" : "qty-minus"}">${t.quantity > 0 ? "+" : ""}${t.quantity}</span></div>
-      <div class="muted">${esc(locName(t.locationId))} &middot; ${t.type.replace(/_/g, " ")}${t.reason ? " &middot; " + esc(t.reason) : ""}</div>
+  const list = rows.length ? rows.map((t) => {
+    const cls = t.quantity > 0 ? "tx-plus" : (t.type === "REDUCE" ? "tx-minus" : "");
+    return `
+    <li class="tx-item ${cls}">
+      <div class="row">
+        <strong>${esc(itemName(t.itemId))}</strong>
+        <span class="${t.quantity >= 0 ? "qty-plus" : "qty-minus"}">${t.quantity > 0 ? "+" : ""}${t.quantity}</span>
+      </div>
+      <div class="muted" style="margin-top:3px;">
+        <span class="pill pill-type">${t.type.replace(/_/g, " ")}</span>
+        ${esc(locName(t.locationId))}${t.reason ? " &middot; " + esc(t.reason) : ""}
+      </div>
       ${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}
       <div class="muted">${fmtDate(t.at)} IST</div>
-    </li>`).join("") : `<li class="muted">No entries match these filters.</li>`;
+    </li>`;
+  }).join("") : `<li class="muted">No entries match these filters.</li>`;
 
   const hasFilter = historyFilters.locationId || historyFilters.itemId ||
     historyFilters.type || historyFilters.fromDate || historyFilters.toDate;
@@ -759,8 +792,11 @@ function renderItems() {
     </section>`;
 
   app.innerHTML = `
-    <h2>Items</h2>
-    <section class="panel"><ul class="clean">${rows}</ul></section>
+    <h2>Items (${db.items.length})</h2>
+    <section class="panel">
+      <input type="search" id="items-search" class="search-box" placeholder="Search item name..." />
+      <ul class="clean" id="items-list">${rows}</ul>
+    </section>
     <h3>Add New Item</h3>
     <section class="panel">
       <form id="item-form">
@@ -773,6 +809,14 @@ function renderItems() {
     </section>
     ${localTools}
     ${cloudTools}`;
+
+  document.getElementById("items-search").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll("#items-list > li").forEach((li) => {
+      const text = (li.textContent || "").toLowerCase();
+      li.style.display = !q || text.includes(q) ? "" : "none";
+    });
+  });
 
   document.getElementById("item-form").addEventListener("submit", async (e) => {
     e.preventDefault();
