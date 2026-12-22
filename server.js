@@ -76,17 +76,11 @@ function seedIfEmpty(forceReset = false) {
     ["s4", "Showroom 4", "s4", 4],
   ];
   const items = [
-    ["jewellery-box", "Jewellery Box", 200, 1],
-    ["pouch", "Pouch", 100, 1],
-    ["carry-bag", "Carry Bag", 100, 1],
-    ["silver-box", "Silver Box", 100, 1],
+    ["jewellery-box", "Jewellery Box", 0, 1],
+    ["pouch", "Pouch", 0, 1],
+    ["carry-bag", "Carry Bag", 0, 1],
+    ["silver-box", "Silver Box", 0, 1],
   ];
-  const opening = {
-    s1: { "jewellery-box": 450, pouch: 320, "carry-bag": 260, "silver-box": 180 },
-    s2: { "jewellery-box": 380, pouch: 240, "carry-bag": 190, "silver-box": 150 },
-    s3: { "jewellery-box": 260, pouch: 80, "carry-bag": 140, "silver-box": 120 },
-    s4: { "jewellery-box": 300, pouch: 210, "carry-bag": 170, "silver-box": 90 },
-  };
 
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -99,13 +93,10 @@ function seedIfEmpty(forceReset = false) {
     const insItem = db.prepare("INSERT INTO items (id, name, minimum, active, created_at) VALUES (?, ?, ?, ?, ?)");
     for (const it of items) insItem.run(...it, now);
 
-    const insStock = db.prepare("INSERT INTO stock (location_id, item_id, quantity) VALUES (?, ?, ?)");
-    const insTx = db.prepare("INSERT INTO transactions (id, at, location_id, item_id, quantity, type, reason, note) VALUES (?, ?, ?, ?, ?, 'OPENING', '', 'Sample opening stock')");
+    const insStock = db.prepare("INSERT INTO stock (location_id, item_id, quantity) VALUES (?, ?, 0)");
     for (const [locId] of locations) {
       for (const [itemId] of items) {
-        const qty = opening[locId][itemId];
-        insStock.run(locId, itemId, qty);
-        insTx.run(uid(), now, locId, itemId, qty);
+        insStock.run(locId, itemId);
       }
     }
     db.exec("COMMIT");

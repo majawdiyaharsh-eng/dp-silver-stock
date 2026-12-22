@@ -6,7 +6,7 @@
     to share live stock across all phones.
 */
 
-const STORAGE_KEY = "dpSilverStockBasicV1";
+const STORAGE_KEY = "dpSilverStockV2";
 const CFG = (typeof window !== "undefined" && window.APP_CONFIG) || {};
 const SUPABASE_URL = (CFG.SUPABASE_URL || "").trim().replace(/\/+$/, "");
 const SUPABASE_KEY = (CFG.SUPABASE_ANON_KEY || "").trim();
@@ -26,29 +26,17 @@ function uid() {
 
 function seedData() {
   const items = [
-    { id: "jewellery-box", name: "Jewellery Box", minimum: 200, active: true },
-    { id: "pouch", name: "Pouch", minimum: 100, active: true },
-    { id: "carry-bag", name: "Carry Bag", minimum: 100, active: true },
-    { id: "silver-box", name: "Silver Box", minimum: 100, active: true },
+    { id: "jewellery-box", name: "Jewellery Box", minimum: 0, active: true },
+    { id: "pouch", name: "Pouch", minimum: 0, active: true },
+    { id: "carry-bag", name: "Carry Bag", minimum: 0, active: true },
+    { id: "silver-box", name: "Silver Box", minimum: 0, active: true },
   ];
-  const opening = {
-    s1: { "jewellery-box": 450, pouch: 320, "carry-bag": 260, "silver-box": 180 },
-    s2: { "jewellery-box": 380, pouch: 240, "carry-bag": 190, "silver-box": 150 },
-    s3: { "jewellery-box": 260, pouch: 80, "carry-bag": 140, "silver-box": 120 },
-    s4: { "jewellery-box": 300, pouch: 210, "carry-bag": 170, "silver-box": 90 },
-  };
-  const transactions = [];
-  const now = new Date().toISOString();
+  const stock = {};
   for (const loc of LOCATIONS) {
-    for (const item of items) {
-      transactions.push({
-        id: uid(), at: now, locationId: loc.id, itemId: item.id,
-        quantity: opening[loc.id][item.id], type: "OPENING",
-        reason: "", note: "Sample opening stock",
-      });
-    }
+    stock[loc.id] = {};
+    for (const item of items) stock[loc.id][item.id] = 0;
   }
-  return { items, stock: opening, transactions, transfers: [] };
+  return { items, stock, transactions: [], transfers: [] };
 }
 
 function loadLocal() {
@@ -276,7 +264,7 @@ function renderDashboard() {
   }
 
   const cards = LOCATIONS.map((loc) => {
-    const lowCount = activeItems().filter((i) => stockOf(loc.id, i.id) <= i.minimum).length;
+    const lowCount = activeItems().filter((i) => i.minimum > 0 && stockOf(loc.id, i.id) <= i.minimum).length;
     const pill = lowCount > 0
       ? `<span class="pill pill-low">${lowCount} low</span>`
       : `<span class="pill pill-ok">All OK</span>`;
@@ -292,7 +280,7 @@ function renderDashboard() {
   for (const loc of LOCATIONS) {
     for (const item of activeItems()) {
       const qty = stockOf(loc.id, item.id);
-      if (qty <= item.minimum) low.push({ loc, item, qty });
+      if (item.minimum > 0 && qty <= item.minimum) low.push({ loc, item, qty });
     }
   }
   const lowHtml = low.length
@@ -337,7 +325,7 @@ function renderShowroom() {
   const loc = LOCATIONS.find((l) => l.id === selectedLocation) || LOCATIONS[0];
   const rows = activeItems().map((item) => {
     const qty = stockOf(loc.id, item.id);
-    const low = qty <= item.minimum;
+    const low = item.minimum > 0 && qty <= item.minimum;
     return `<li class="row"><span>${esc(item.name)}<br>
       <span class="muted">Minimum ${item.minimum} pcs</span></span>
       <strong ${low ? 'style="color:var(--red)"' : ""}>${qty} pcs</strong></li>`;
@@ -736,10 +724,10 @@ function renderItems() {
         <input type="file" id="import-backup-file" accept=".json,application/json" hidden />
       </div>
     </section>
-    <h3>Test Data</h3>
+    <h3>Reset Data</h3>
     <section class="panel">
-      <p class="muted">Reset brings back the sample stock. Your test entries will be removed.</p>
-      <button class="small-btn" id="reset-data">Reset sample data</button>
+      <p class="muted">Clear all stock entries and start fresh from 0.</p>
+      <button class="small-btn" id="reset-data">Clear all data</button>
     </section>`;
 
   const cloudTools = (!isCloud && !isServer) ? "" : `
@@ -748,7 +736,7 @@ function renderItems() {
       <p class="muted">${isServer ? "Connected to Localhost SQLite database (data/stock.db)." : "Connected to Supabase (no-login shared mode)."}</p>
       <div class="receive-box">
         <button class="small-btn" id="export-backup" type="button">Download Backup (JSON)</button>
-        ${isServer ? `<button class="small-btn" id="reset-data" type="button">Reset sample data</button>` : ""}
+        ${isServer ? `<button class="small-btn" id="reset-data" type="button">Clear all data</button>` : ""}
       </div>
     </section>`;
 
@@ -846,7 +834,7 @@ function renderItems() {
   const resetBtn = document.getElementById("reset-data");
   if (resetBtn) {
     resetBtn.addEventListener("click", async () => {
-      if (!confirm("Reset to sample data? Test entries will be removed.")) return;
+      if (!confirm("Clear all stock entries and start fresh from 0?")) return;
       try {
         if (isServer) {
           await apiFetch("/api/reset", { method: "POST", body: "{}" });
@@ -854,7 +842,7 @@ function renderItems() {
           db = seedData();
           saveLocal();
         }
-        toast("Sample data restored");
+        toast("All data cleared");
         go("dashboard");
       } catch (err) {
         toast(err.message || "Could not reset");

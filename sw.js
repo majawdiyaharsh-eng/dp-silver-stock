@@ -1,4 +1,4 @@
-const CACHE_NAME = "dp-silver-stock-v2";
+const CACHE_NAME = "dp-silver-stock-v3";
 const ASSETS = [
   "./",
   "./index.html",
