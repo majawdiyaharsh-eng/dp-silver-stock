@@ -47,8 +47,9 @@ create table if not exists transfers (
   received_at timestamptz
 );
 
--- Seed 4 showrooms
+-- Seed Head Office + 4 showrooms
 insert into locations (id, name, cls, sort_order) values
+  ('ho', 'Head Office', 'ho', 0),
   ('s1', 'Showroom 1', 's1', 1),
   ('s2', 'Showroom 2', 's2', 2),
   ('s3', 'Showroom 3', 's3', 3),

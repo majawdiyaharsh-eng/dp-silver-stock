@@ -136,6 +136,7 @@ h3 { margin: 20px 0 8px; font-size: 13px; font-weight: 800; text-transform: uppe
 .pill-ok { background: var(--green-bg); color: var(--green); }
 .pill-low { background: var(--red-bg); color: var(--red); }
 .pill-type { background: var(--purple-soft); color: var(--purple); font-size: 10px; letter-spacing: .3px; }
+.ho { border-top-color: #c9972c; grid-column: 1 / -1; }
 .s1 { border-top-color: #1976d2; } .s2 { border-top-color: #2e9e5b; }
 .s3 { border-top-color: #ef7d1a; } .s4 { border-top-color: #d83b80; }
 

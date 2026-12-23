@@ -66,10 +66,14 @@ function uid() {
 
 function seedIfEmpty(forceReset = false) {
   const countRow = db.prepare("SELECT COUNT(*) AS c FROM locations").get();
-  if (!forceReset && countRow.c > 0) return;
+  if (!forceReset && countRow.c > 0) {
+    db.prepare("INSERT OR IGNORE INTO locations (id, name, cls, sort_order) VALUES ('ho', 'Head Office', 'ho', 0)").run();
+    return;
+  }
 
   const now = new Date().toISOString();
   const locations = [
+    ["ho", "Head Office", "ho", 0],
     ["s1", "Showroom 1", "s1", 1],
     ["s2", "Showroom 2", "s2", 2],
     ["s3", "Showroom 3", "s3", 3],

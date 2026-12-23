@@ -14,6 +14,7 @@ const isCloud = Boolean(SUPABASE_URL && SUPABASE_KEY);
 let isServer = false;
 
 let LOCATIONS = [
+  { id: "ho", name: "Head Office", cls: "ho" },
   { id: "s1", name: "Showroom 1", cls: "s1" },
   { id: "s2", name: "Showroom 2", cls: "s2" },
   { id: "s3", name: "Showroom 3", cls: "s3" },
@@ -60,7 +61,15 @@ function seedData() {
 function loadLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.stock) {
+        for (const loc of LOCATIONS) {
+          if (!parsed.stock[loc.id]) parsed.stock[loc.id] = {};
+        }
+      }
+      return parsed;
+    }
   } catch (e) { /* fall through to seed */ }
   const data = seedData();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
